@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-01
+
+### Added
+
+- CSP nonce support: when the app gives responses a nonce with `Vite::useCspNonce()` (a Content Security Policy without `'unsafe-inline'`), the plugin adds it to the small inline script it adds to panel pages and the approval print page's print button, which uses `addEventListener` instead of an inline `onclick`. Without a nonce everything works as before.
+
+### Fixed
+
+- With Warp SaaS installed, the approve-by-email page now runs inside the request's company. Before, the page and the listeners of the approval events (for example `ApprovalApproved`) ran without a company: in strict mode the link failed with an error when it read the request's record or your own models. Requests without a tenant, and apps without Warp SaaS, work as before. If the request's company has been deleted, the link returns 404.
+- With Warp SaaS installed, the hourly `warp-flow:check-due` command now handles each request inside its company: the automatic approval or rejection of overdue steps (and the listeners of those events), the reminders and the hand-over of absent approvers. Before, they ran without a company and failed in strict mode when they read the request's record or your own models. Requests whose company has been deleted are skipped and logged as a warning; the others carry on. Apps without Warp SaaS work as before.
+
 ## [1.3.1] - 2026-11-26
 
 ### Fixed

@@ -1191,6 +1191,25 @@ Warp Flow then stores and filters by that key (in `tenant_id`, with `custom` in 
 - **Your own `OrgDirectory`** must answer for the current tenant in the same way (`WarpFlow::get()->getTenantKey()`).
 - **Turning tenancy on later.** Existing rows have no tenant and stay visible only on panels without tenancy. Fill `tenant_type` and `tenant_id` with the right tenant before switching an existing panel to tenancy.
 
+## Content Security Policy (CSP nonce)
+
+If your app sends a Content Security Policy without `'unsafe-inline'` in `script-src` and gives each response a nonce with Laravel's `Vite::useCspNonce()` (in a middleware, before the page is rendered), the plugin's inline scripts carry that nonce, so nothing is blocked. The print button of the approval print page is wired with `addEventListener` instead of an inline `onclick`, which a nonce cannot allow. Livewire and Filament add the same nonce to their own scripts. Without a nonce, everything works as before.
+
+```php
+use Illuminate\Support\Facades\Vite;
+
+// In a middleware, before $next($request):
+Vite::useCspNonce();
+
+$response = $next($request);
+$response->headers->set(
+    'Content-Security-Policy',
+    "script-src 'self' 'nonce-".Vite::cspNonce()."' 'unsafe-eval'",
+);
+```
+
+Keep `'unsafe-eval'`: the Alpine.js bundled with Livewire evaluates `x-data` and `x-on` expressions with `new Function`.
+
 ## Testing
 
 Feature tests need an organization and a published flow. Create them with the plugin's models, submit the record and
