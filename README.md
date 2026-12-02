@@ -276,6 +276,46 @@ Press **Simulate**, pick an applicant (and their department) and fill in the rec
 
 ![The route simulator](https://raw.githubusercontent.com/qalainau-labs/filament-warp-flow-docs/main/art/simulator.png)
 
+### Export and import a flow
+
+Move a flow between environments (staging to production), between tenants, or into version control, as a JSON file. This is **off by default**:
+
+```php
+FilamentWarpFlowPlugin::make()->flowImportExport()
+```
+
+The flow editor then has an **Export** and an **Import** button next to the simulator. Both need the same access as editing the flow.
+
+- **Export** downloads the draft you are looking at as `<flow-name>-v<number>.json`. The file is the flow’s steps in the same shape as `flowTemplate()` (see [Starting from a template](#starting-from-a-template)), without the internal ids:
+
+  ```json
+  {
+      "format": "warp-flow",
+      "version": 1,
+      "name": "Expense flow",
+      "model_type": "App\\Models\\ExpenseClaim",
+      "exported_at": "2026-12-03T09:00:00+00:00",
+      "steps": [ { "type": "step", "name": "Manager", "kind": "approval", "approvers": [ { "type": "manager" } ] } ]
+  }
+  ```
+
+- **Import** takes such a file (up to 512 KB and 300 steps and conditions) and **replaces the current draft** with it. Undo (⌘Z) brings the old draft back. The result is a draft like any other edit: it is **not published**, so nothing changes for requests until you check it and press *Publish*.
+
+An exported flow can name people, positions and departments that do not exist where it is imported, so import cleans it up and tells you what it did (the first ten notes are shown, then “and N more”):
+
+| In the file | What import does |
+| --- | --- |
+| A *Specific people* approver who is not selectable here (another tenant, deleted) | The person is removed; a step left without that approver is reported. |
+| A position or department that does not exist here | A *Position* approver is removed; a department is changed to the applicant’s department. |
+| A custom approver rule (`approverResolver()`) this app does not have | The approver is removed. |
+| An approver from a record field the flow’s target does not have | The approver is removed. |
+| A condition on a field the flow’s target does not have | The condition is kept so you can see it, with a note, and **publishing is blocked** until you fix it. |
+| Fields a step lets the approver correct that the target does not have | They are removed from the step. |
+| A flow made for another target (`model_type`) | A note asks you to check conditions and approvers. |
+| Unknown keys, wrong types, a file that is not a Warp Flow file (`format` and `version` must be `warp-flow` and `1`) | Unknown keys are dropped; a file that cannot be read is refused and the draft stays as it was. |
+
+Nothing is stored beyond the draft itself, and no migration is needed.
+
 ## Approvers
 
 A step’s approvers are one or more of:
@@ -393,6 +433,47 @@ public function approvalSnapshot(): array
     ];
 }
 ```
+
+### Correcting a request while approving
+
+A manager often sees a small mistake — the wrong category, an amount with a typo — and today has to return the request just for that. With **approver corrections**, the approver fixes the fields the flow allows and approves in the same step. This is **off by default**:
+
+```php
+FilamentWarpFlowPlugin::make()->approverEdits()
+```
+
+1. **Say what may be corrected.** For a request form, the text, long text, number, date, choice, checkbox and person fields are offered automatically. For your own model, declare the fields (the same `ConditionField` objects as `approvalConditionFields()`; types `number`, `text`, `select`, `boolean` and `user`):
+
+   ```php
+   public static function approvalEditableFields(): array
+   {
+       return [
+           ConditionField::number('amount', 'Amount'),
+           ConditionField::select('category', 'Category', Category::class),
+       ];
+   }
+   ```
+
+   The name must be a plain attribute of the model (no dots, no relations). Only these fields can ever be changed this way; a model without the method offers nothing.
+2. **Allow it per step.** In the flow editor, an *Approval* step now has *Fields the approver can correct* (a checklist) and *Choose the next steps again with the corrected values*. They are stored on the step as `editable_fields` and `reroute_after_edit`.
+3. **Approve.** The *Approve* dialog of that step shows a *Correct before approving* section, filled with the current values. If nothing was changed, it is a normal approval. If something was changed, the record is saved, the change is written to the audit log as an `edited` event (old and new values, shown in the timeline), the applicant gets an `edited` notification (“Corrected by the approver: …”), and the step is approved — all in one transaction.
+
+**The next steps.** By default the steps after this one stay as they were (the route is fixed at submission). Turn on *Choose the next steps again with the corrected values* and the steps **after** the current one are worked out again from the corrected record, so “amount over 100,000 adds the director” follows the new amount. Steps already done and the current step are never changed. If the new route cannot be worked out (a step would have no approver), nothing is saved and the approval does not happen; if the current step no longer exists in the new route, the old route is kept.
+
+From code:
+
+```php
+$engine->editAndApprove($task, $user, ['amount' => 98000], comment: 'Corrected the typo');
+// request forms use the field key with a data. prefix: ['data.amount' => 98000]
+```
+
+Good to know:
+
+- Values are checked by type before anything is saved (numbers, a choice from its options, a date, a person who can be picked in this tenant, text up to 255 characters or 5,000 for long text). A value that is not allowed, or a field the step does not list, throws a `FlowException` and nothing changes.
+- Normal approval rights apply; a delegate can correct on behalf of the person they stand in for.
+- **Answering from the email does not offer corrections.** The page opened from the email only approves or returns as before; corrections are made in the app.
+- If the setting is turned off later, steps keep their saved settings but the dialog shows nothing to correct.
+- Nothing new is stored in the database: the settings live in the flow’s steps and the history in the existing audit log. No migration is needed.
 
 ## Adding an approver, reassigning a step
 
@@ -520,6 +601,67 @@ $form = Form::create(['name' => 'Purchase', 'fields' => [
     ['name' => 'Otherwise', 'steps' => []],
 ]],
 ```
+
+### Showing or requiring a field depending on other answers
+
+A leave form should ask for a reason only for long leave; a travel form should ask for the hotel only when the category is *Travel*. **Field conditions** are off by default:
+
+```php
+FilamentWarpFlowPlugin::make()->formConditions()
+```
+
+Each field of a form then has a *Show or require this field by condition* section with two optional conditions (stored on the field in the form’s `fields`, so you can also write them in a seeder):
+
+```php
+['key' => 'hotel', 'label' => 'Hotel cost', 'type' => 'number',
+    'visible_when' => ['match' => 'all', 'rules' => [['field' => 'category', 'op' => '=', 'value' => 'Travel']]]],
+['key' => 'reason', 'label' => 'Reason', 'type' => 'textarea',
+    'required_when' => ['match' => 'all', 'rules' => [['field' => 'amount', 'op' => '>=', 'value' => 100000]]]],
+```
+
+| Key | Meaning |
+| --- | --- |
+| `visible_when` | The field is shown only while the condition holds. Empty means always shown. |
+| `required_when` | The field is required while the condition holds, in addition to *Required*. Empty means no extra rule. |
+
+- `match` is `all` or `any`; each rule has a `field`, an `op` (`=`, `!=`, `>`, `>=`, `<`, `<=`, `in`, `not_in`, `contains`, `empty`, `not_empty`) and a `value`.
+- A rule can read text, long text, number, choice and checkbox fields of the same form, the **total of a table** (`<key>_total`) and the **days of a period** (`<key>_days`, `<key>_calendar_days`; see below). A field cannot refer to itself, and rules that point at a field that no longer exists are dropped when the form is read.
+- Conditions are re-evaluated on the request screen as people type, and **on the server when the request is saved**.
+- **A hidden field is empty.** It is not required, and whatever it held is erased on save — also if a browser sent it anyway (text and numbers become empty, a checkbox becomes unchecked, files and rows are cleared, a table’s total and a period’s day counts become empty). Fields that depend on hidden fields are hidden in turn, in any field order.
+- A hidden field is not shown on the request page, in the summary or on the printout, and **flow conditions read it as empty**, so a hidden amount does not send the request to the director.
+- Conditions already saved on a form keep working if you later turn the setting off; only the editor in the form’s admin screen is opt-in.
+
+Nothing changes for forms without conditions, and no migration is needed — the conditions are part of the form’s existing `fields` column.
+
+### A period (start and end date)
+
+Leave, business trips and rentals have a **period**, and the approval depends on how many *working* days it is. With the **Period** field type, people pick a start and an end date, and Warp Flow counts the days for the flow. Off by default:
+
+```php
+FilamentWarpFlowPlugin::make()
+    ->dateRangeFields()
+    ->businessCalendar(BusinessCalendar::make()->japaneseHolidays())   // optional: which days are business days
+```
+
+Choose *Period (start – end)* as a field’s type (`date_range` in code). It can be required like any other field. The end date must be the same as or later than the start date.
+
+For a field with the key `leave`, the request stores:
+
+```php
+$entry->data['leave']                 // ['start' => '2026-12-21', 'end' => '2026-12-29']
+$entry->data['leave_days']            // business days, both ends included: 7 (Monday to Friday, no holidays in between)
+$entry->data['leave_calendar_days']   // calendar days, both ends included: 9
+```
+
+The two numbers are number fields for the flow — `data.leave_days` and `data.leave_calendar_days`, labelled “Leave (business days)” and “Leave (calendar days)” — usable in a branch (“Leave (business days) ≥ 3 → the director approves too”), in the conditions that pick the flow, in the simulator and in the field conditions above.
+
+- **Business days follow the [business calendar](#business-days)** (Monday to Friday by default; your holidays and working days when you set `businessCalendar()`).
+- The numbers are **worked out on the server** every time the request is saved, from the two dates. Values sent by a browser are ignored, and an unreadable date counts as empty.
+- No numbers are stored (they stay empty) while a date is missing, the end is before the start, or the period is longer than 3,660 days.
+- The request page, the summary and the printout show “2026-12-28 – 2027-01-05 (5 business days)”. A returned request that is resubmitted shows a changed period like any other change.
+- The keys `<key>_days` and `<key>_calendar_days` belong to the period, so no other field of that form can use them.
+- The field type is offered in the form editor only when the setting is on, but periods already saved on a form keep working if you turn it off. If you change the calendar later, existing requests get new counts the next time they are saved; requests already submitted keep their route.
+- No migration is needed; a period is stored in the form’s existing `data` column.
 
 ## The pages
 
@@ -851,12 +993,85 @@ FilamentWarpFlowPlugin::make()
         // $message->type: assigned, returned_to_you, returned, approved, rejected, withdrawn,
         //                 circulated, post_review, mentioned, commented, overdue, escalated,
         //                 due_soon, auto_approved, auto_rejected, approver_added, reassigned,
-        //                 thread_mentioned, thread_commented (record threads: $message->thread instead of $message->instance)
+        //                 edited, thread_mentioned, thread_commented (record threads: $message->thread instead of $message->instance)
         Slack::to($user->slack_id)->send($message->title()."\n".$message->url());
     });
 ```
 
 A failing channel never stops the approval itself; the error is reported.
+
+### Slack, Microsoft Teams and other webhooks
+
+Send the same events to a chat channel or to another system. Nothing is sent unless you add a destination:
+
+```php
+FilamentWarpFlowPlugin::make()
+    ->notifyViaWebhook(env('FLOW_SLACK_WEBHOOK'), format: 'slack')
+    ->notifyViaWebhook(env('FLOW_TEAMS_WEBHOOK'), events: ['assigned', 'overdue'], format: 'teams')
+    ->notifyViaWebhook(env('FLOW_ERP_WEBHOOK'), events: ['approved'], secret: env('FLOW_ERP_SECRET'))
+```
+
+`notifyViaWebhook(string|Closure $url, ?array $events = null, string $format = 'json', ?string $secret = null)` — call it again to add another destination.
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `url` | — | An `http://` or `https://` address (an incoming webhook of Slack, a Microsoft Teams *Workflows* webhook, or your own endpoint). A closure `fn (Instance $instance, string $event)` can choose the URL per request, for example a channel per flow or tenant; return `null` or `''` to send nothing. |
+| `events` | `WarpFlow::WEBHOOK_EVENTS` | `assigned`, `returned`, `returned_to_you`, `overdue`, `escalated`, `approved`, `rejected`. Pass a list to send fewer; you may also name the other notification types (`edited`, `withdrawn`, `circulated`, `post_review`, `mentioned`, `commented`, `due_soon`, `auto_approved`, `auto_rejected`, `approver_added`, `reassigned`). |
+| `format` | `json` | `json` (the payload below), `slack` (a Slack message) or `teams` (an Adaptive Card message for a Teams Workflows webhook). |
+| `secret` | `null` | When set, every request is signed (below). |
+
+An unknown event or format throws an `InvalidArgumentException` when the panel is configured. Record threads do not send webhooks.
+
+**`slack`** posts one message per event, with the title in bold, the text and an *Open* link to the request:
+
+```json
+{"text": "*Approval requested: Taxi to the airport*\nalice asks for your approval.\n<https://example.com/admin/approval/requests/12|Open>"}
+```
+
+**`teams`** posts an Adaptive Card (version 1.4) with the title, the text and an *Open* button:
+
+```json
+{"type": "message", "attachments": [{"contentType": "application/vnd.microsoft.card.adaptive", "content": {
+    "$schema": "http://adaptivecards.io/schemas/adaptive-card.json", "type": "AdaptiveCard", "version": "1.4",
+    "body": [{"type": "TextBlock", "text": "Approval requested: Taxi to the airport", "weight": "Bolder", "wrap": true},
+             {"type": "TextBlock", "text": "alice asks for your approval.", "wrap": true}],
+    "actions": [{"type": "Action.OpenUrl", "title": "Open", "url": "https://example.com/admin/approval/requests/12"}]}}]}
+```
+
+**`json`** is for your own systems:
+
+```json
+{
+    "event": "assigned",
+    "title": "Approval requested: Taxi to the airport",
+    "text": "alice asks for your approval.",
+    "url": "https://example.com/admin/approval/requests/12",
+    "request": {"id": 12, "number": "REQ-0012", "title": "Taxi to the airport", "status": "pending", "flow": "Expense flow", "step": "Manager", "applicant": "alice"},
+    "actor": null,
+    "recipients": ["Sales manager"],
+    "sent_at": "2026-12-03T09:00:00+09:00"
+}
+```
+
+**Checking the signature.** With a `secret`, the request has the header `X-Warp-Flow-Signature: sha256=<hex>`, the HMAC-SHA256 of the **raw request body** with your secret:
+
+```php
+$expected = 'sha256='.hash_hmac('sha256', $request->getContent(), config('services.flow.secret'));
+
+abort_unless(hash_equals($expected, (string) $request->header('X-Warp-Flow-Signature')), 403);
+```
+
+Slack and Teams webhooks cannot check a signature; use `secret` only for your own endpoints.
+
+**Delivery.** Each message is a queued job that sends the text already written in the request’s language, so a queue worker must be running. It tries up to 3 times, waiting 10 seconds, then 1 minute, then 5 minutes, with a 10-second timeout per try; a failure after the last try is reported with `report()`. A failing or missing webhook **never stops the approval** — and with the `sync` queue driver the message is sent at once. A URL closure that throws only skips that destination.
+
+Security:
+
+- A webhook URL is a secret — anyone who has it can post to your channel. Keep URLs and secrets in `.env` (as above), not in code, and rotate them if they leak. The plugin refuses anything that is not `http://` or `https://`. A connection error reported with `report()` can include the address, so treat your error tracker as a place that may see it.
+- The messages contain the **request’s title and the applicant’s name** (and, in `json`, the names of the people notified). Do not send them to a channel where those people should not read them, and keep sensitive details out of titles.
+- Use `https://` and verify the signature on your own endpoint.
+
+No migration is needed.
 
 ## Answering from the email
 
@@ -871,6 +1086,8 @@ The email that brings a task — an approval, a consultation, a for-information 
 - **Opening the link does nothing** — only pressing a button does, so mail scanners that open links cannot approve anything.
 - Once someone has answered (or the request was returned, withdrawn or closed), the page says it no longer waits for you.
 - In a tenant panel the answer is made inside the request’s tenant.
+
+Corrections while approving (see [Correcting a request while approving](#correcting-a-request-while-approving)) are not offered on this page.
 
 The email asks the reader not to forward it. Leave this off if your emails may be read by people other than the recipient.
 
@@ -999,6 +1216,11 @@ FilamentWarpFlowPlugin::make()
     ->dashboardWidgets()                                        // approval widgets on the dashboard (see Dashboard widgets)
     ->requestNumber('REQ-{Y}-{seq:5}')                          // number every request (see Request numbers)
     ->flowTemplate('contract', 'Contract review', [...])        // your own flow templates (see Starting from a template)
+    ->formConditions()                                          // show / require a form field by other answers (see Request forms)
+    ->dateRangeFields()                                         // the Period field with business-day counts (see Request forms)
+    ->approverEdits()                                           // approvers correct chosen fields while approving (see Returning and resubmitting)
+    ->flowImportExport()                                        // export / import a flow as JSON in the editor (see Flows)
+    ->notifyViaWebhook($url, ['assigned'], 'slack', $secret)    // Slack, Teams or any webhook (see Notifications)
     ->emailApproval(days: 7)                                    // answer from the email (see Answering from the email)
     ->businessCalendar(BusinessCalendar::make()->japaneseHolidays())   // due times in business days
     ->isAbsentUsing(fn (User $user, CarbonImmutable $at) => ...)       // who is away, from your own data

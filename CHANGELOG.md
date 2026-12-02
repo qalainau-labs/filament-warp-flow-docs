@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-03
+
+All five additions below are opt-in: each is off by default, none needs a migration, and existing panels, forms, flows, requests and screens are unchanged until you turn a feature on.
+
+### Added
+
+- Field conditions for request forms (`FilamentWarpFlowPlugin::formConditions()`): a field can carry `visible_when` and `required_when` conditions on other answers of the same form (text, number, choice, checkbox, a table’s total, a period’s days). A hidden field is not required, its answer is erased on save, and flow conditions read it as empty. Saved conditions keep applying if the editor is turned off again.
+- A *Period* field type for request forms (`dateRangeFields()`, type `date_range`): a start and an end date that store the number of business days (`data.<key>_days`, following `businessCalendar()`) and calendar days (`data.<key>_calendar_days`) for use in flow conditions, the simulator and field conditions. The counts are worked out on the server on every save.
+- Approver corrections (`approverEdits()`): an approval step can let the approver correct chosen fields in the *Approve* dialog (`editable_fields`), optionally working out the remaining steps again with the new values (`reroute_after_edit`). The correction, the approval and the new route are saved together through `Engine::editAndApprove()`, recorded as an `edited` audit event and notified to the applicant (`edited`). Request forms offer their simple fields; your own models list them in a static `approvalEditableFields()`. Answering from the email does not offer corrections.
+- Webhook notifications (`notifyViaWebhook($url, $events, $format, $secret)`): send notifications to Slack, Microsoft Teams (a Workflows webhook, as an Adaptive Card) or any endpoint as JSON, per event (`WarpFlow::WEBHOOK_EVENTS` by default), with a URL closure per flow or tenant and an optional `X-Warp-Flow-Signature` HMAC-SHA256 header. Messages are queued jobs with three tries, and a failing webhook never stops an approval.
+- Export and import of a flow as JSON in the flow editor (`flowImportExport()`): the file holds the flow’s steps in the `flowTemplate()` shape. Import replaces the current draft only — it is never published — and removes or reports people, positions, departments, custom approvers and fields that do not exist in the target tenant or environment; conditions on unknown fields block publishing until fixed.
+
 ## [1.4.0] - 2026-12-01
 
 ### Added
