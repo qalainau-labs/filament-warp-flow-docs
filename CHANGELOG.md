@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-21
+
+### Fixed
+
+- In a panel with `->spa()`, leaving the inbox (or a page with the waiting approvals, returned requests or request summary) while it was refreshing on its timer no longer fills the browser console with errors such as “isTabSelected is not defined” and “getSelectedRecordsCount is not defined”. An answer that arrives after you have left a page is no longer applied to that page.
+
 ## [1.8.0] - 2026-12-21
 
 ### Added
