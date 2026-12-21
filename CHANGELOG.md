@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-21
+
+### Added
+
+- On the org chart, people who may change posts can drag a person onto another department to transfer them: the window asks for the first day and whether they move or also join it, and shows the new heads and the person’s manager before and after. Clicking a name opens that post for editing (the way in on a phone). People who may only view the chart keep a read-only chart. Turn them off with `orgChartDragToTransfer(false)` and `orgChartEditsPeople(false)`.
+
+### Fixed
+
+- On PHP 8.5, listing departments and saving a request whose condition field has options but no value no longer raise “Using null as an array offset is deprecated”.
+
 ## [1.7.0] - 2026-12-07
 
 ### Added

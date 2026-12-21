@@ -188,12 +188,29 @@ Everything is answered **for the day of submission**, so a transfer scheduled fo
 
 ### The org chart
 
-*Org chart* (under *Approval settings*) draws the departments from top to bottom, each with its head and members, as of the day you pick: concurrent posts are in italics and marked “also in another department”, a department with sub-departments shows how many people it has itself and how many with the departments below (a note above the chart says that a person with posts in two departments is counted once), a member’s own manager and the end of a dated post are noted under their name. When all the sub-departments of a department have none of their own, they are stacked under it instead of side by side, so a wide organization still fits the page. Type a name in *Find a person* to highlight them. Click a department to edit it. Since “the manager” and “the head” in a route come from this organization, it is the quickest way to see why a request went to someone.
+*Org chart* (under *Approval settings*) draws the departments from top to bottom, each with its head and members, as of the day you pick: concurrent posts are in italics and marked “also in another department”, a department with sub-departments shows how many people it has itself and how many with the departments below (a note above the chart says that a person with posts in two departments is counted once), a member’s own manager and the end of a dated post are noted under their name. When all the sub-departments of a department have none of their own, they are stacked under it instead of side by side, so a wide organization still fits the page. Type a name in *Find a person* to highlight them. Click a department to edit it, click a person to edit their post, or drag a person onto another department to transfer them (see below). Since “the manager” and “the head” in a route come from this organization, it is the quickest way to see why a request went to someone.
 
 The page is for the people `canManage()` allows. To show it to everyone:
 
 ```php
 FilamentWarpFlowPlugin::make()->canViewOrgChart(fn (User $user) => true)
+```
+
+#### Transferring people on the chart
+
+Reorganizing usually means opening *Members*, ending one post and adding another. On the chart, the people who may change posts do it where they see the organization:
+
+- **Drag a person onto another department** to transfer them. The window asks for the first day in the new department (the day shown on the chart, by default), whether they **move** there or **also join** it as a concurrent post, and their position there. Before you save, it lists what changes on that day: a new head of either department, and the person’s manager before and after. Moving ends the current post the day before and starts a new one (a post that ends on a date keeps that end), so the chart for earlier days still shows the old organization; also joining leaves the current post as it is. Press Esc, or drop the person back on their own department, to cancel.
+- **Click a name** to edit that post — position, main or concurrent, dates and manager. This is the way in on a phone, or for anyone who would rather not drag.
+
+Only people who may change posts get these: `canManage()`, and, when your app has a policy for `Qalainau\FilamentWarpFlow\Models\Assignment`, its `viewAny` and `create` (and `update` for the person moved or edited). Everyone else — such as the people you let see the chart with `canViewOrgChart()` — keeps a read-only chart, and a transfer or an edit sent from the browser by someone who may not make it changes nothing. In a tenant panel, only the tenant’s people and departments can be moved.
+
+To keep the chart read-only even for the people who manage the organization:
+
+```php
+FilamentWarpFlowPlugin::make()
+    ->orgChartDragToTransfer(false)  // no dragging people onto departments
+    ->orgChartEditsPeople(false)     // names do not open the post
 ```
 
 ### Importing the organization
