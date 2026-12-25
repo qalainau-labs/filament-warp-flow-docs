@@ -981,6 +981,8 @@ A task passed to the manager when overdue gets a new due time from the same cale
 
 On *Delegations*, a person names a delegate, a period and optionally one flow. During the period the delegate sees the tasks in their own inbox and can act on them. Both people are recorded: the stamp and the audit log say “Emma Wilson (proxy) for Noah Kim”. Managers (see `canManage`) can set delegations for anyone.
 
+A delegate never approves (or answers a consultation on) **their own request**: it does not appear in their inbox, they get no notification or email link for it, and it stays with the person they stand in for, who can still act on it. If that person is out of office and has no other delegate, it goes to their manager.
+
 The *From* and *Until* times are in Filament’s time zone for the user — the app’s (`config('app.timezone')`) unless you set one with `FilamentTimezone::set()` — and the form says which zone it is and what time it is there now. *From* starts at the current time. The same goes for *Out of office*.
 
 ## Out of office

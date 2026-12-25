@@ -5,7 +5,11 @@ All notable changes to `qalainau/filament-warp-flow` will be documented in this 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.9.0] - 2026-12-25
+
+### Changed
+
+- An applicant who is also the approver’s delegate can no longer approve, return, reject or answer their own request on the approver’s behalf. The request no longer appears in their inbox, notifications or email links; it stays with the approver, who can still act on it. If the approver is out of office and the applicant is their only delegate, the request goes to the approver’s manager. After updating, requests that only the applicant was handling as a delegate wait for the approver: let the approver act, name another delegate, or use **Reassign**. An applicant who is a direct approver in a flow with **Skip the applicant** turned off can still approve, as before.
 
 ## [1.8.1] - 2026-12-21
 
