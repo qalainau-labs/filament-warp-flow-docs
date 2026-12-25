@@ -5,6 +5,19 @@ All notable changes to `qalainau/filament-warp-flow` will be documented in this 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.0] - 2026-12-25
+
+### Changed
+
+- **All requests** → **Export CSV** with more than 50,000 matching requests no longer cuts the file off without saying so: nothing is downloaded and a message asks you to narrow the list. `AllRequests::export()` returns `null` in that case.
+- A save that the database cancels because of a deadlock is now tried again (up to three times) instead of failing. Inside a transaction of your own app the exception is passed on as before. Model observers of yours that act outside the database could run again with the retry.
+- New installations get shorter index names, so `migrate` no longer fails on MySQL when your connection uses a table prefix of up to four characters, such as `app_`. Existing tables are not changed.
+
+### Fixed
+
+- Org chart: saving a person’s post now writes only the fields you changed, so a colleague’s change made while the window was open is not undone. If you both changed the same field, nothing is saved and a message says so. A transfer keeps a position a colleague set in the meantime, and stops when the person has been moved to another department.
+- **Approve** with corrections now writes only the fields you corrected. Before, a field someone else had changed while the window was open was put back to its old value. If the field you corrected was changed too, nothing is approved and a message says so.
+
 ## [1.9.0] - 2026-12-25
 
 ### Changed
