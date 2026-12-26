@@ -5,6 +5,16 @@ All notable changes to `qalainau/filament-warp-flow` will be documented in this 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [1.10.1] - 2026-12-26
+
+### Security
+
+- A signed-in user could get the address of another file on the same storage disk through the threads, the request forms and the imports, or attach that file to a comment or a request. The fields now take only files you upload and files the request already has, and a thread gives the address only of files posted in it. A comment no longer shows an image that points at a stored file (the editor of the threads has never offered images).
+- Text that starts with a full-width `＝`, `＋`, `－` or `＠`, or with one of these signs after spaces, is now also written as text in the CSV export of the requests, so a spreadsheet does not run it as a formula.
+- A table pasted when importing an organization is now refused above 5 MB, like the file. Livewire's own limit on a request (1 MB by default) still applies first; for a larger table, upload the file.
+
 ## [1.10.0] - 2026-12-25
 
 ### Changed
