@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.10.2] - 2026-12-27
+
+### Fixed
+
+- Text typed into a comment thread while the previous comment was being posted was removed when the answer arrived. The form now takes no input until the answer is there.
+
 ## [1.10.1] - 2026-12-26
 
 ### Security
