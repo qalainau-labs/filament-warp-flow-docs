@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.10.4] - 2026-12-28
+
+### Fixed
+
+- The stamps on a record showed "Open request" to people who cannot see that request, and the link ended in "Not found". On the analytics page, the oldest open requests had the same link. The link is now shown only to people who can open the request.
+
 ## [1.10.3] - 2026-12-28
 
 ### Fixed
