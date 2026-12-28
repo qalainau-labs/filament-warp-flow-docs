@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.10.3] - 2026-12-28
+
+### Fixed
+
+- A comment with a very long run of spaces or line breaks could keep the record from opening for everyone. It now opens at once, and code blocks keep their spaces and line breaks. On older versions of Laravel 12, the notifications about such a comment, and the list of returned requests, are fast as well.
+
 ## [1.10.2] - 2026-12-27
 
 ### Fixed
