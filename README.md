@@ -396,6 +396,8 @@ Conditions — in a branch and in *Use this flow when* — compare:
 
 Nothing else is evaluated: no expressions, no attributes the model does not declare. Rules are combined with *all* or *any*. Branches are checked from left to right; the first that matches is taken, and an *Otherwise* branch (always last) catches the rest. If no branch matches, the condition adds no steps.
 
+If a condition the request has to check depends on a field that no longer exists (removed from the request form, or renamed), the request is **stopped** with a message that names the field, even when the other rules would settle the answer. It does not go down another branch. The same happens when a step takes its approver from a form field that is gone, also when the step is set to be skipped if nobody is found. A field that is there but empty is compared as empty. The flow editor shows the problem and blocks publishing. A request already on its way keeps its route. In code, the `FlowException` has `rule` set to `condition_field_missing` and the keys in `fields`. A model that declares no fields is not checked. The same goes for the *Use this flow when* condition of a flow made for one target. A flow for anything (no target) is simply not used for records without that field.
+
 `ConditionField` types:
 
 ```php
@@ -989,7 +991,7 @@ The *From* and *Until* times are in Filament’s time zone for the user — the 
 
 On *Out of office* (under *Approvals*), people enter the periods they will be away; managers (see `canManage`) can enter them for anyone. The table shows who covers each absence.
 
-While someone is away, an approval or consultation that reaches them goes **to their manager** instead — or further up if the manager is away too, but never back to the applicant. The timeline says so (“Manager check went to Emma Wilson because Noah Kim is away”). If they have a **delegate** for the period, the task stays with them and the delegate handles it, as usual. Requests that were already waiting when the absence started are passed on by the hourly `warp-flow:check-due`, keeping their due time. Circulations and post-reviews simply wait.
+While someone is away, an approval or consultation that reaches them goes **to their manager** instead — or further up if the manager is away too, but never back to the applicant. The timeline says so (“Manager check went to Emma Wilson because Noah Kim is away”). If they have a **delegate** for the period, the task stays with them and the delegate handles it, as usual. A delegate who can no longer be chosen (the account was deleted, or the person left the tenant) does not count. Requests that were already waiting when the absence started are passed on by the hourly `warp-flow:check-due`, keeping their due time. Circulations and post-reviews simply wait.
 
 If your app already knows who is away (leave requests, shifts), tell Warp Flow:
 

@@ -5,7 +5,17 @@ All notable changes to `qalainau/filament-warp-flow` will be documented in this 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.10.5] - 2026-12-30
+
+If a flow has a condition on a field its target does not have, requests to that flow now stop with a message until you fix the condition. Before updating, open your flows in the editor and check their conditions.
+
+### Fixed
+
+- A request could be approved without the approvers its flow calls for, after a field used in the flow's conditions was removed from the request form or renamed. Such a request is now stopped with a message that names the field, also when the missing field was the one the approver is taken from. The flow editor shows the problem and blocks publishing. Branches left empty on purpose and steps set to be skipped work as before.
+- A saved flow that cannot be read no longer lets a request through: the request is stopped with a message.
+- When two people edit the same flow at the same moment, the second one no longer overwrites the first. The message "Someone else changed this flow" is shown and the latest version is loaded. Publishing checks this too.
+- An approval no longer stays with someone who is away when their only delegate can no longer be chosen, such as a deleted account. It goes to the manager, and *Out of office* shows the manager as the one who covers.
+- In apps with several tenants, the flow editor, comments and the applicant filter of *All requests* now show the names of people from the current tenant only. A flow or a mention cannot add someone from outside it. People who have left keep their names in saved flows, comments and requests. Importing a flow whose conditions name someone who cannot be chosen is refused with a message.
 
 ## [1.10.4] - 2026-12-28
 
